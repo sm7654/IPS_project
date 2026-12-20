@@ -101,7 +101,7 @@ int main()
         *file_name = '0' + i;
         char* fullFilePath = concat(PATH, file_name);
         printf("\n[Interval %2d/%d] Target Path : %s\n", i + 1, intervals, fullFilePath);
-        pcap_dumper_t* dump_file = pcap_dump_open(SnifferModule, fullFilePath;
+        pcap_dumper_t* dump_file = pcap_dump_open(SnifferModule, fullFilePath);
         if (dump_file == NULL) {
             printf("                Status      : [!] Error opening file\n");
             return -1;
