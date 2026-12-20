@@ -3,6 +3,8 @@
 #include <pcap.h>
 #include <time.h>
 #include <string.h>
+#include <signal.h>
+#include <unistd.h>
 
 
 
@@ -19,7 +21,14 @@ int SelectInterFace(int interfacesCount);
 void printInterfaces(pcap_if_t* i, int* cnt);
 void addPrefixToFilename(char** file_name, char* argument_name);
 char* concat(const char *s1, const char *s2);
+pcap_t* SnifferModule = NULL;
 
+void breakLoop(int signal) {
+
+    if (SnifferModule != NULL)
+        pcap_breakloop(SnifferModule);
+
+}
 
 int main()
 {
@@ -70,7 +79,7 @@ int main()
     printf("    Name        : %s\n", SelectedInterface->description);
     printf("    Device ID   : %s\n", SelectedInterface->name);
     printf("--------------------------------------------------------------------\n");
-    pcap_t* SnifferModule= pcap_open_live(SelectedInterface->name, 65536, PCAP_OPENFLAG_PROMISCUOUS, 5000, errbuf);
+    SnifferModule= pcap_open_live(SelectedInterface->name, 65536, PROMISCUOUS, 5000, errbuf);
     if (SnifferModule == NULL) {
         printf("[!] Connection Failed: %s\n", errbuf);
         return 1;
@@ -80,13 +89,19 @@ int main()
     printf("====================================================================\n\n");
     //------------------------------------------------------------------------
 
-
+    struct sigaction sa = {0};
+    sa.sa_handler = breakLoop;
+    sigemptyset(&sa.sa_mask);
+    sa.sa_flags = 0;
+    sigaction(SIGALRM, &sa, NULL);
+    
     printf("[*] Starting Packet Capture (%d intervals, 5s each)...\n", intervals);
     printf("--------------------------------------------------------------------\n");
     for (unsigned short i=0; i< intervals; i++) {
         *file_name = '0' + i;
-        printf("\n[Interval %2d/%d] Target Path : %s\n", i + 1, intervals, concat(PATH, file_name));
-        pcap_dumper_t* dump_file = pcap_dump_open(SnifferModule, concat(PATH, file_name));
+        char* fullFilePath = concat(PATH, file_name);
+        printf("\n[Interval %2d/%d] Target Path : %s\n", i + 1, intervals, fullFilePath);
+        pcap_dumper_t* dump_file = pcap_dump_open(SnifferModule, fullFilePath;
         if (dump_file == NULL) {
             printf("                Status      : [!] Error opening file\n");
             return -1;
@@ -95,9 +110,8 @@ int main()
         printf("                Capturing   : Sniffing traffic for 5 seconds...\n");
         //ensures that sniffer works
         time_t start_time = time(NULL);
-        while (difftime(time(NULL), start_time) < 5.0) {
-            pcap_dispatch(SnifferModule, -1, packethandler, (u_char*)dump_file);
-        }
+        alarm(5);
+        int ret = pcap_loop(SnifferModule, -1, packethandler, (u_char*)dump_file);
         pcap_dump_close(dump_file);
         printf("                Status      : [+] File '%s' saved.\n", file_name);
     }
